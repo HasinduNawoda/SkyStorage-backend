@@ -232,3 +232,4 @@ filesRouter.delete("/:id", async (req: Request, res: Response) => {
     res.status(500).json({ error: "Something went wrong. Please try again." });
   }
 });
+import { logAudit } from '../utils/auditLog';

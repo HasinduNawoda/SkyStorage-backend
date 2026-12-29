@@ -10,7 +10,8 @@ export const oauthRouter = Router();
 
 const GOOGLE_CLIENT_ID = process.env.GOOGLE_CLIENT_ID || "";
 const GOOGLE_CLIENT_SECRET = process.env.GOOGLE_CLIENT_SECRET || "";
-const GOOGLE_REDIRECT_URI = `${process.env.VITE_API_URL || "http://localhost:4000"}/oauth/google/callback`;
+const BACKEND_URL = process.env.BACKEND_URL || process.env.VITE_API_URL || "http://localhost:4000";
+const GOOGLE_REDIRECT_URI = `${BACKEND_URL}/oauth/google/callback`;
 
 oauthRouter.get("/google/connect", requireAuth, (req: Request, res: Response) => {
   const url = `https://accounts.google.com/o/oauth2/v2/auth?client_id=${GOOGLE_CLIENT_ID}&redirect_uri=${encodeURIComponent(GOOGLE_REDIRECT_URI)}&response_type=code&scope=email profile&access_type=offline`;
@@ -36,14 +37,14 @@ oauthRouter.get("/google/callback", requireAuth, async (req: Request, res: Respo
         redirect_uri: GOOGLE_REDIRECT_URI,
       }),
     });
-    const tokenData = await tokenRes.json();
+    const tokenData = (await tokenRes.json()) as { access_token?: string };
     if (!tokenData.access_token) throw new Error("No access token from Google");
 
     // 2. Fetch user profile
     const userRes = await fetch("https://www.googleapis.com/oauth2/v2/userinfo", {
       headers: { Authorization: `Bearer ${tokenData.access_token}` },
     });
-    const userData = await userRes.json();
+    const userData = (await userRes.json()) as { id?: string };
     if (!userData.id) throw new Error("No user id from Google");
 
     // 3. Check if this Google ID is already linked to another account
@@ -83,7 +84,7 @@ oauthRouter.delete("/google/disconnect", requireAuth, async (req: Request, res: 
 
 const GITHUB_CLIENT_ID = process.env.GITHUB_CLIENT_ID || "";
 const GITHUB_CLIENT_SECRET = process.env.GITHUB_CLIENT_SECRET || "";
-const GITHUB_REDIRECT_URI = `${process.env.VITE_API_URL || "http://localhost:4000"}/oauth/github/callback`;
+const GITHUB_REDIRECT_URI = `${BACKEND_URL}/oauth/github/callback`;
 
 oauthRouter.get("/github/connect", requireAuth, (req: Request, res: Response) => {
   const url = `https://github.com/login/oauth/authorize?client_id=${GITHUB_CLIENT_ID}&redirect_uri=${encodeURIComponent(GITHUB_REDIRECT_URI)}&scope=read:user user:email`;
@@ -111,7 +112,7 @@ oauthRouter.get("/github/callback", requireAuth, async (req: Request, res: Respo
         redirect_uri: GITHUB_REDIRECT_URI,
       }),
     });
-    const tokenData = await tokenRes.json();
+    const tokenData = (await tokenRes.json()) as { access_token?: string };
     if (!tokenData.access_token) throw new Error("No access token from GitHub");
 
     // 2. Fetch user profile
@@ -122,8 +123,8 @@ oauthRouter.get("/github/callback", requireAuth, async (req: Request, res: Respo
         "User-Agent": "SkyStorage-App"
       },
     });
-    const userData = await userRes.json();
-    const githubIdStr = userData.id.toString();
+    const userData = (await userRes.json()) as { id?: string | number };
+    const githubIdStr = userData.id?.toString();
     if (!githubIdStr) throw new Error("No user id from GitHub");
 
     // 3. Check if this GitHub ID is already linked to another account

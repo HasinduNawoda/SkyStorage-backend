@@ -21,6 +21,7 @@ usersRouter.get("/me", requireAuth, async (req: Request, res: Response) => {
         googleId: true,
         githubId: true,
         createdAt: true,
+        totpEnabled: true,
       },
     });
     if (!user) return res.status(404).json({ error: "User not found" });
@@ -199,6 +200,28 @@ usersRouter.delete("/sessions", requireAuth, async (req: Request, res: Response)
       });
     }
     res.json({ success: true });
+  } catch (err) {
+    console.error(err);
+    res.status(500).json({ error: "Internal server error" });
+  }
+});
+
+// Get activity log
+usersRouter.get("/activity-log", requireAuth, async (req: Request, res: Response) => {
+  try {
+    const { type } = req.query;
+    const where: any = { userId: req.userId };
+    if (type && type !== "all") {
+      where.action = String(type);
+    }
+    
+    const logs = await db.auditLog.findMany({
+      where,
+      orderBy: { createdAt: "desc" },
+      take: 50
+    });
+    
+    res.json(logs);
   } catch (err) {
     console.error(err);
     res.status(500).json({ error: "Internal server error" });

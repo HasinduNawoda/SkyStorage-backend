@@ -2,6 +2,7 @@ import { Router, Request, Response } from "express";
 import { z } from "zod";
 import { db } from "../db";
 import { requireAuth } from "../middleware/requireAuth";
+import { deleteObject } from "../utils/storage";
 
 export const foldersRouter = Router();
 
@@ -120,7 +121,8 @@ foldersRouter.patch("/:id", async (req: Request, res: Response) => {
   }
 });
 
-// Hard delete — only meant to be called from the Recycle Bin (permanently remove).
+// Hard delete — permanently remove folder, all descendant folders, and all descendant files (including their S3 objects).
+
 foldersRouter.delete("/:id", async (req: Request, res: Response) => {
   try {
     const existing = await db.folder.findFirst({
@@ -128,7 +130,43 @@ foldersRouter.delete("/:id", async (req: Request, res: Response) => {
     });
     if (!existing) return res.status(404).json({ error: "Folder not found." });
 
-    await db.folder.delete({ where: { id: req.params.id } });
+    // 1. Get all descendant folder IDs using a recursive CTE
+    const descendants = await db.$queryRaw<{id: string}[]>`
+      WITH RECURSIVE folder_tree AS (
+        SELECT id FROM "Folder" WHERE id = ${req.params.id}
+        UNION ALL
+        SELECT f.id FROM "Folder" f
+        INNER JOIN folder_tree t ON f."parentId" = t.id
+      )
+      SELECT id FROM folder_tree;
+    `;
+    const folderIds = descendants.map(d => d.id);
+
+    // 2. Find all files inside any of these folders
+    const filesToDelete = await db.file.findMany({
+      where: { folderId: { in: folderIds } }
+    });
+
+    // 3. Delete the S3 objects for those files
+    for (const f of filesToDelete) {
+      if (f.storageKey) {
+        try {
+          await deleteObject(f.storageKey);
+        } catch (err) {
+          console.error(`Failed to delete S3 object for file ${f.id}:`, err);
+        }
+      }
+    }
+
+    // 4. Delete the files from the database
+    if (filesToDelete.length > 0) {
+      const fileIds = filesToDelete.map(f => f.id);
+      await db.file.deleteMany({ where: { id: { in: fileIds } } });
+    }
+
+    // 5. Delete the folders from the database
+    await db.folder.deleteMany({ where: { id: { in: folderIds } } });
+
     res.json({ ok: true });
   } catch (err) {
     console.error("delete folder error:", err);

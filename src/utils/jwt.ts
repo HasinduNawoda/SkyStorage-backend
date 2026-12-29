@@ -19,6 +19,16 @@ export function verifyAccessToken(token: string): AccessTokenPayload {
   return jwt.verify(token, ACCESS_SECRET) as AccessTokenPayload;
 }
 
+export function signPreAuthToken(userId: string): string {
+  return jwt.sign({ sub: userId, type: "pre_auth" }, ACCESS_SECRET, { expiresIn: "5m" });
+}
+
+export function verifyPreAuthToken(token: string): AccessTokenPayload {
+  const payload = jwt.verify(token, ACCESS_SECRET) as any;
+  if (payload.type !== "pre_auth") throw new Error("Invalid token type");
+  return payload;
+}
+
 export function signRefreshToken(userId: string): string {
   // Including a random `jti` (JWT ID) guarantees this token's content is
   // never identical to another one for the same user — without it, two

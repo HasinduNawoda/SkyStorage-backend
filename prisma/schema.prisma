@@ -26,10 +26,60 @@ model User {
   googleId      String?        @unique
   githubId      String?        @unique
   createdAt     DateTime       @default(now())
+  passwordChangedAt DateTime?
+  
+  // Phase 5: 2FA / TOTP
+  totpSecret      String?
+  totpEnabled     Boolean        @default(false)
+  totpBackupCodes String[]
+
   refreshTokens RefreshToken[]
   folders       Folder[]
   files         File[]
   shares        Share[]
+  passwordHistories PasswordHistory[]
+  auditLogs         AuditLog[]
+  privacySettings   PrivacySettings?
+}
+
+// User privacy and security preferences
+model PrivacySettings {
+  id                 String   @id @default(uuid())
+  userId             String   @unique
+  user               User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  loginAlertsEnabled Boolean  @default(true)
+  e2eEncryption      Boolean  @default(true)
+  encryptionAtRest   Boolean  @default(true)
+  updatedAt          DateTime @updatedAt
+  createdAt          DateTime @default(now())
+}
+
+// Immutable audit trail for security events
+model AuditLog {
+  id        String   @id @default(uuid())
+  userId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  action    String
+  detail    String?
+  ipAddress String?
+  userAgent String?
+  metadata  Json?
+  createdAt DateTime @default(now())
+
+  @@index([userId])
+  @@index([userId, action])
+  @@index([createdAt])
+}
+
+// Stores the hashes of previous passwords to prevent reuse
+model PasswordHistory {
+  id           String   @id @default(uuid())
+  userId       String
+  user         User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  passwordHash String
+  createdAt    DateTime @default(now())
+
+  @@index([userId])
 }
 
 // We store a HASH of each refresh token, never the raw token — so even if

@@ -12,8 +12,11 @@ import { sharesRouter } from "./routes/shares";
 import { deepCleanRouter } from "./routes/deepclean";
 import { usersRouter } from "./routes/users";
 import { oauthRouter } from "./routes/oauth";
+import { privacyRouter } from "./routes/privacy";
+import { totpRouter } from "./routes/totp";
 
 const app = express();
+app.set("trust proxy", 1);
 
 app.use(helmet());
 
@@ -54,6 +57,7 @@ app.get("/db-check", async (_req, res) => {
   }
 });
 
+
 app.use("/auth", authRouter);
 app.use("/folders", foldersRouter);
 app.use("/files", filesRouter);
@@ -61,8 +65,12 @@ app.use("/shares", sharesRouter);
 app.use("/deepclean", deepCleanRouter);
 app.use("/users", usersRouter);
 app.use("/oauth", oauthRouter);
+app.use("/privacy", privacyRouter);
+app.use("/totp", totpRouter);
 
 const port = Number(process.env.PORT) || 4000;
 app.listen(port, () => {
   console.log(`skystorage-backend listening on http://localhost:${port}`);
 });
+
+
